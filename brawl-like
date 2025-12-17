@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Mini Brawl Mobile</title>
+
+<style>
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: #222;
+    touch-action: none;
+  }
+  canvas {
+    background: #3fa34d;
+    display: block;
+  }
+
+  .joystick {
+    position: absolute;
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.15);
+  }
+
+  .stick {
+    position: absolute;
+    width: 50px;
+    height: 50px;
+    background: rgba(255,255,255,0.6);
+    border-radius: 50%;
+    left: 35px;
+    top: 35px;
+  }
+
+  #move { left: 20px; bottom: 20px; }
+  #shoot { right: 20px; bottom: 20px; }
+</style>
+</head>
+
+<body>
+<canvas id="game"></canvas>
+
+<div id="move" class="joystick"><div class="stick"></div></div>
+<div id="shoot" class="joystick"><div class="stick"></div></div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+const player = {
+  x: canvas.width / 2,
+  y: canvas.height / 2,
+  r: 18,
+  speed: 3
+};
+
+const bullets = [];
+const enemies = [];
+
+let moveVector = { x: 0, y: 0 };
+let shootVector = { x: 0, y: 0 };
+
+function joystick(element, callback) {
+  const stick = element.querySelector(".stick");
+  const rect = element.getBoundingClientRect();
+  const center = { x: rect.width/2, y: rect.height/2 };
+
+  function move(e) {
+    const touch = e.touches[0];
+    const x = touch.clientX - rect.left;
+    const y = touch.clientY - rect.top;
+
+    let dx = x - center.x;
+    let dy = y - center.y;
+    const dist = Math.min(40, Math.hypot(dx, dy));
+    const angle = Math.atan2(dy, dx);
+
+    dx = Math.cos(angle) * dist;
+    dy = Math.sin(angle) * dist;
+
+    stick.style.left = dx + center.x - 25 + "px";
+    stick.style.top = dy + center.y - 25 + "px";
+
+    callback(dx / 40, dy / 40);
+  }
+
+  function reset() {
+    stick.style.left = "35px";
+    stick.style.top = "35px";
+    callback(0,0);
+  }
+
+  element.addEventListener("touchstart", move);
+  element.addEventListener("touchmove", move);
+  element.addEventListener("touchend", reset);
+}
+
+joystick(document.getElementById("move"), (x,y) => moveVector = {x,y});
+joystick(document.getElementById("shoot"), (x,y) => shootVector = {x,y});
+
+setInterval(() => {
+  enemies.push({
+    x: Math.random()*canvas.width,
+    y: Math.random()*canvas.height,
+    r: 16,
+    hp: 40
+  });
+}, 1500);
+
+function update() {
+  player.x += moveVector.x * player.speed;
+  player.y += moveVector.y * player.speed;
+
+  if (Math.hypot(shootVector.x, shootVector.y) > 0.3) {
+    bullets.push({
+      x: player.x,
+      y: player.y,
+      dx: shootVector.x * 6,
+      dy: shootVector.y * 6,
+      r: 5
+    });
+  }
+
+  bullets.forEach(b => {
+    b.x += b.dx;
+    b.y += b.dy;
+  });
+
+  enemies.forEach(e => {
+    const a = Math.atan2(player.y - e.y, player.x - e.x);
+    e.x += Math.cos(a);
+    e.y += Math.sin(a);
+  });
+
+  bullets.forEach((b, bi) => {
+    enemies.forEach((e, ei) => {
+      if (Math.hypot(b.x - e.x, b.y - e.y) < b.r + e.r) {
+        e.hp -= 20;
+        bullets.splice(bi,1);
+        if (e.hp <= 0) enemies.splice(ei,1);
+      }
+    });
+  });
+}
+
+function draw() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  ctx.fillStyle = "blue";
+  ctx.beginPath();
+  ctx.arc(player.x, player.y, player.r, 0, Math.PI*2);
+  ctx.fill();
+
+  ctx.fillStyle = "yellow";
+  bullets.forEach(b=>{
+    ctx.beginPath();
+    ctx.arc(b.x,b.y,b.r,0,Math.PI*2);
+    ctx.fill();
+  });
+
+  ctx.fillStyle = "red";
+  enemies.forEach(e=>{
+    ctx.beginPath();
+    ctx.arc(e.x,e.y,e.r,0,Math.PI*2);
+    ctx.fill();
+  });
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
